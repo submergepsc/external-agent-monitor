@@ -273,11 +273,16 @@ export function decompressMultiFrameZstd(buf) {
 export function parseCodexRollout(filePath, statInfo, nowMs = Date.now()) {
   const stat = statInfo || fs.statSync(filePath);
   const cached = parseCache.get(filePath);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+  const shouldBypassCache =
+    cached &&
+    (cached.parsed.activeTask || cached.parsed.openTools.length > 0) &&
+    nowMs - (cached.readAtMs || 0) >= 1500;
+  if (cached && !shouldBypassCache && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     return recomputeLiveStatus(cached.parsed, nowMs);
   }
 
   const raw = fs.readFileSync(filePath, 'utf8');
+  const actualByteLength = Buffer.byteLength(raw, 'utf8');
   const lines = raw.split(/\r?\n/);
 
   let sessionId = path.basename(filePath, '.jsonl');
@@ -288,6 +293,7 @@ export function parseCodexRollout(filePath, statInfo, nowMs = Date.now()) {
   let effort = '';
   let branch = '';
   let startedAt = normalizeIso(null, stat.mtimeMs);
+  let lastEventMs = stat.mtimeMs;
   let prompt = '';
   let lastAssistantMessage = '';
   let reasoningSteps = 0;
@@ -330,6 +336,7 @@ export function parseCodexRollout(filePath, statInfo, nowMs = Date.now()) {
 
     const tsIso = normalizeIso(obj.timestamp, stat.mtimeMs);
     const tsMs = toMs(obj.timestamp, stat.mtimeMs);
+    if (tsMs > lastEventMs) lastEventMs = tsMs;
     const type = obj.type;
     const pl = obj.payload && typeof obj.payload === 'object' ? obj.payload : {};
 
@@ -533,9 +540,9 @@ export function parseCodexRollout(filePath, statInfo, nowMs = Date.now()) {
     cliVersion,
     branch,
     startedAt,
-    updatedAt: new Date(stat.mtimeMs).toISOString(),
-    mtimeMs: stat.mtimeMs,
-    sizeBytes: stat.size,
+    updatedAt: new Date(lastEventMs).toISOString(),
+    mtimeMs: lastEventMs,
+    sizeBytes: actualByteLength,
     activeTask,
     lastTerminal,
     openTools: openList,
@@ -549,14 +556,18 @@ export function parseCodexRollout(filePath, statInfo, nowMs = Date.now()) {
     timeline,
   };
 
-  parseCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, parsed });
+  parseCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, readAtMs: nowMs, parsed });
   return recomputeLiveStatus(parsed, nowMs);
 }
 
 export function parseDshSession(filePath, statInfo, nowMs = Date.now()) {
   const stat = statInfo || fs.statSync(filePath);
   const cached = parseCache.get(filePath);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+  const shouldBypassCache =
+    cached &&
+    (cached.parsed.activeTask || cached.parsed.openTools.length > 0) &&
+    nowMs - (cached.readAtMs || 0) >= 1500;
+  if (cached && !shouldBypassCache && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
     return recomputeLiveStatus(cached.parsed, nowMs);
   }
 
@@ -574,6 +585,7 @@ export function parseDshSession(filePath, statInfo, nowMs = Date.now()) {
   let contextWindow = 0;
   let delegationDepth = 0;
   let startedAt = normalizeIso(null, stat.mtimeMs);
+  let lastEventMs = stat.mtimeMs;
   let lastAssistantMessage = '';
   let toolCallCount = 0;
   let failedToolCount = 0;
@@ -617,6 +629,7 @@ export function parseDshSession(filePath, statInfo, nowMs = Date.now()) {
     const type = obj.type;
     const data = obj.data && typeof obj.data === 'object' ? obj.data : {};
     const tsMs = toMs(obj.time ?? obj.createdAt, stat.mtimeMs);
+    if (tsMs > lastEventMs) lastEventMs = tsMs;
     const tsIso = normalizeIso(tsMs, stat.mtimeMs);
 
     if (type === 'session') {
@@ -814,9 +827,9 @@ export function parseDshSession(filePath, statInfo, nowMs = Date.now()) {
     cliVersion: 'v4',
     branch: '',
     startedAt,
-    updatedAt: new Date(stat.mtimeMs).toISOString(),
-    mtimeMs: stat.mtimeMs,
-    sizeBytes: stat.size,
+    updatedAt: new Date(lastEventMs).toISOString(),
+    mtimeMs: lastEventMs,
+    sizeBytes: buf.length,
     activeTask,
     lastTerminal,
     openTools: openList,
@@ -830,7 +843,7 @@ export function parseDshSession(filePath, statInfo, nowMs = Date.now()) {
     timeline,
   };
 
-  parseCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, parsed });
+  parseCache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, readAtMs: nowMs, parsed });
   return recomputeLiveStatus(parsed, nowMs);
 }
 
