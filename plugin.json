@@ -1,0 +1,14 @@
+{
+  "name": "external-agent-monitor",
+  "displayName": "Codex / DSH 监视器",
+  "version": "1.0.0",
+  "description": "在 Antigravity 内部实时展示 Codex 与 DeepSeek Harness (DSH) 子代理的执行流程、工具调用、推理进度、Token 与待办清单。",
+  "logo": "assets/logo.svg",
+  "homepage": "https://github.com/submergepsc/external-agent-monitor",
+  "repository": "https://github.com/submergepsc/external-agent-monitor",
+  "suggestedPrompts": [
+    "打开 Codex / DSH 监视器查看当前外部子代理执行进度",
+    "查看最近一次 Codex 任务调用了哪些工具和文件",
+    "查看最近一次 DeepSeek Harness (dsh) 会话的执行流程与待办状态"
+  ]
+}

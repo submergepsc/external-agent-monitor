@@ -1,0 +1,33 @@
+{
+  "external-agent-monitor": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/pre_tool.mjs",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": ".*open_agent_monitor.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/pre_tool.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/post_invocation.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
